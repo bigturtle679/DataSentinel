@@ -1,0 +1,27 @@
+import {createRoot} from 'react-dom/client'
+import {useState,lazy,Suspense} from 'react'
+import {BrowserRouter,NavLink,Routes,Route,Link} from 'react-router-dom'
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query'
+import {ShieldCheck,History,LayoutGrid,BookOpen,Folder,SquarePlus,Menu,Database,LockKeyhole} from 'lucide-react'
+import {useWorkspace} from './api.ts'
+import {Overview,Projects,HistoryPage,Docs} from './workspace.tsx'
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource/jetbrains-mono/latin-400.css'
+import './style.css'
+const Wizard=lazy(()=>import('./wizard.tsx')),Report=lazy(()=>import('./report.tsx'))
+const client=new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFocus:false}}})
+const links=[['/',LayoutGrid,'Overview'],['/projects',Folder,'Projects'],['/analyses/new',SquarePlus,'New Analysis'],['/history',History,'Analysis History'],['/docs',BookOpen,'Documentation']] as const
+function App(){
+ const [open,set]=useState(false)
+ const {data,error,refetch}=useWorkspace()
+ return <><aside className={open?'open':''}><div className="brand"><ShieldCheck size={28}/> DataSentinel</div>
+ <nav>{links.map(([path,Icon,text],i)=><div key={path}>{(i===0||i===4)&&<small>{i?'Resources':'Workspace'}</small>}<NavLink onClick={()=>set(false)} to={path}><Icon/>{text}</NavLink></div>)}</nav>
+ <footer><LockKeyhole/> Browser workspace<p>Clearing cookies can remove access to saved reports.</p></footer></aside>
+ {open&&<button aria-label="Close menu" className="overlay" onClick={()=>set(false)}/>}
+ <main><header><button aria-label="Menu" onClick={()=>set(true)} className="mobile"><Menu/></button><Database/> SchemaGuard <span className="muted">/ PostgreSQL</span><span className="ml-auto text-xs">Static analysis</span></header>
+ <div className="page"><Suspense fallback="Loading module…">{error?<div role="alert">{error.message} <button onClick={()=>refetch()}>Retry</button></div>:!data?'Loading workspace…':<Routes>
+ <Route path="/" element={<Overview {...data}/>}/><Route path="/projects" element={<Projects {...data}/>}/><Route path="/history" element={<HistoryPage {...data}/>}/><Route path="/analyses/new" element={<Wizard projects={data.projects}/>}/><Route path="/analyses/:id" element={<Report/>}/><Route path="/docs" element={<Docs/>}/><Route path="*" element={<Link to="/">Return to overview</Link>}/>
+ </Routes>}</Suspense></div></main></>
+}
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)
+

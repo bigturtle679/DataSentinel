@@ -69,6 +69,7 @@ api.use(()=>{throw new Failure(404,'NOT_FOUND','Unknown endpoint')})
 app.use(express.static('apps/web/dist'))
 app.get('/{*path}',(_,res)=>res.sendFile(resolve('apps/web/dist/index.html')))
 const errors:ErrorRequestHandler=(err,_req,res,_next)=>{
+ if(res.headersSent)return _next(err)
  let e=new Failure(500,'INTERNAL','Unexpected error')
  if(err instanceof Failure)e=err
  else if(err instanceof z.ZodError){
@@ -83,3 +84,4 @@ const errors:ErrorRequestHandler=(err,_req,res,_next)=>{
  res.status(e.status).json({success:false,error:{code:e.code,message:e.message,details:e.details,requestId}})
 }
 app.use(errors)
+

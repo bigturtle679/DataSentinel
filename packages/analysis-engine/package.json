@@ -1,1 +1,1 @@
-{"name":"@ds/engine","private":true,"type":"module","dependencies":{"pgsql-parser":"latest"}}
+{"name":"@ds/engine","private":true,"type":"module","dependencies":{"pgsql-parser":"^18.4.11"}}
