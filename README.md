@@ -119,4 +119,4 @@ Phase 1 supports a [PostgreSQL subset](docs/limitations.md). Supply complete sna
 
 [Demo and assessment notes](docs/delivery.md) · [Interview preparation](docs/interview-preparation.md)
 
-Built for [Parth Mande](https://github.com/bigturtle679/), BE Computer Engineering, Dr. D. Y. Patil Institute of Technology, Pune, class of 2028.
+Made by **Chaturvedi Abeer**.
