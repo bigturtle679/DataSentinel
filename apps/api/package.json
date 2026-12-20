@@ -1,0 +1,1 @@
+{"name":"@ds/api","private":true,"type":"module","dependencies":{"mongoose":"latest","express":"latest","helmet":"latest","express-rate-limit":"latest","pino":"latest","cookie":"latest","zod":"latest"}}
