@@ -1,1 +1,16 @@
-{"compilerOptions":{"target":"ES2023","module":"NodeNext","strict":true,"skipLibCheck":true,"jsx":"react-jsx","rewriteRelativeImportExtensions":true,"outDir":"dist","rootDir":".","noUnusedLocals":true,"noUnusedParameters":true,"types":["node","vite/client"]},"include":["apps","packages","tests","*.ts"]}
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "dist",
+    "rootDir": ".",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["apps", "packages", "tests", "*.ts"]
+}

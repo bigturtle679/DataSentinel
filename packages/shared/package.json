@@ -1,1 +1,8 @@
-{"name":"@ds/shared","private":true,"type":"module","dependencies":{"zod":"^4.6.7"}}
+{
+  "name": "@ds/shared",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
