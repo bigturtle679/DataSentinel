@@ -16,3 +16,4 @@ export const submission=inputs.extend({name,projectId:z.string().regex(/^[a-f\d]
 export type Inputs=z.infer<typeof inputs>
 export type Project=z.infer<typeof project>&{_id:string,createdAt:string,updatedAt:string}
 
+export type ValidationCounts={valid:boolean,tableCount:number,columnCount:number,warnings:string[]}

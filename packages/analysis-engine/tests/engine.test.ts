@@ -36,3 +36,4 @@ it('distinguishes composite uniqueness and lifecycle',async()=>{
 it.each([{...contract,version:2},{...contract,bad:true},{...contract,columns:[{name:'x',nullable:true,primaryKey:true}]}])('rejects bad contracts',c=>expect(()=>inputs.parse({...demo,contracts:[c]})).toThrow())
 it('reproduces demo',async()=>{const r=await analyze(demo);expect(r).toEqual(await analyze(demo));expect(r.renames[0].to).toBe('full_name');expect(r.summary).toMatchObject({risk:100,affected:6,violations:4});expect(r.contractResults.map(c=>c.status)).toEqual(['FAIL','FAIL','PASS'])})
 
+it('enforces the table limit',async()=>{const sql=Array.from({length:200},(_,i)=>'create table t'+i+'(x int);').join('');expect(await snapshot(sql)).toHaveLength(200);await expect(snapshot(sql+ddl('a int'))).rejects.toThrow('200')})
