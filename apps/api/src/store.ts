@@ -1,3 +1,4 @@
+import { initMonitor, monitoring, deleteMonitors } from "./monitor.ts"
 import mongoose, { Schema, model } from "mongoose"
 import { mb, type Inputs, type Project } from "../../../packages/shared/src/input.ts"
 import { demo } from "../../../fixtures/demo/index.ts"
@@ -30,7 +31,7 @@ const Projects = model("Project", projectSchema),
   Analyses = model("Analysis", analysisSchema)
 export async function connect(uri: string) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 })
-  await Promise.all([Projects.init(), Analyses.init()])
+  await Promise.all([Projects.init(), Analyses.init(), initMonitor()])
 }
 function found<T>(item: T | null) {
   if (!item) throw new Failure(404, "NOT_FOUND", "Resource unavailable")
@@ -64,6 +65,9 @@ export function workspace(workspaceId: string) {
     return { _id }
   }
   return {
+    monitor: monitoring(workspaceId, getProject, async (projectId, _id) =>
+      Boolean(await Analyses.exists({ workspaceId, projectId, _id })),
+    ),
     getProject,
     save,
     projects: () => Projects.find(active, visible).sort({ updatedAt: -1 }).lean(),
@@ -86,6 +90,7 @@ export function workspace(workspaceId: string) {
     },
     async removeProject(_id: string) {
       found(await Projects.findOneAndUpdate({ workspaceId, _id }, { deleting: true }))
+      await deleteMonitors(workspaceId, _id)
       await Analyses.deleteMany({ workspaceId, projectId: _id })
       await Projects.deleteOne({ workspaceId, _id })
     },
