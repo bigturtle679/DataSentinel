@@ -195,3 +195,44 @@ it("keeps late completions after 50 newer starts without trapping an overdue run
   expect(runs).toHaveLength(50)
   expect(runs[49]).toMatchObject({ runId: start.runId, status: "failed" })
 }, 15000)
+it("rejects cycles, stale updates and foreign resources and preserves a plan snapshot", async () => {
+  const { token, path, body } = await setup("Recovery")
+  const source = path.split("/").at(-1)
+  const target = (await post("/pipelines", { ...body, name: "Dashboard" })).body.data._id
+  const project = "/projects/" + body.projectId
+  const graph = root + project + "/dependencies"
+  const edges = [{ source, target }]
+  const updateGraph = (links: object[]) =>
+    client.patch(graph).set("Origin", origin).send({ revision: 0, edges: links })
+  await updateGraph([...edges, { source: target, target: source }]).expect(422)
+  await updateGraph([{ source, target: body.projectId }]).expect(422)
+  await updateGraph(edges).expect(204)
+  await updateGraph([]).expect(409)
+  await other.get(root + project + "/recovery").expect(404)
+  await sendRun(token, finish).expect(204)
+  const data = { projectId: body.projectId, pipelineId: source, runId: start.runId, revision: 1 }
+  await post("/plans", { ...data, runId: "absent" }).expect(422)
+  await post("/plans", { ...data, revision: 0 }).expect(409)
+  const url = root + "/plans/" + (await post("/plans", data).expect(201)).body.data._id
+  await other.get(url).expect(404)
+  await other.delete(url).set("Origin", origin).expect(404)
+  const read = async () => (await client.get(url).expect(200)).body.data
+  const snapshot = await read()
+  expect(snapshot.workspaceId).toBeUndefined()
+  expect(snapshot.impact.map((i: { name: string }) => i.name)).toEqual(["Daily load", "Dashboard"])
+  const step = (direction: string, version: number) =>
+    client.patch(url).set("Origin", origin).send({ direction, version })
+  await step("undo", 0).expect(409)
+  await step("complete", 0).expect(204)
+  await step("complete", 0).expect(409)
+  expect((await read()).progress).toBe(1)
+  await step("undo", 1).expect(204)
+  await client.delete(path).set("Origin", origin).expect(204)
+  expect((await client.get(root + project + "/recovery")).body.data.edges).toEqual([])
+  expect((await read()).impact).toEqual(snapshot.impact)
+  await client
+    .delete(root + project)
+    .set("Origin", origin)
+    .expect(204)
+  await client.get(url).expect(404)
+})

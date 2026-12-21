@@ -101,6 +101,10 @@ export async function ingest(auth: string | undefined, body: unknown) {
     throw new Failure(400, "TIME", "Check the event timestamp and clock.")
   await update({ tokenHash: hash(key) }, (runs) => transition(runs, event))
 }
+export async function projectMonitors(workspaceId: string, projectId: string) {
+  const rows = await Pipelines.find({ workspaceId, projectId }, publicFields).lean()
+  return rows.map((p) => ({ ...p, _id: String(p._id), createdAt: p.createdAt.toISOString() }))
+}
 export function monitoring(
   workspaceId: string,
   getProject: (id: string) => Promise<unknown>,
@@ -146,7 +150,9 @@ export function monitoring(
       return { token }
     },
     async remove(_id: string) {
-      if (!(await Pipelines.findOneAndDelete({ workspaceId, _id }))) throw missing()
+      const deleted = await Pipelines.findOneAndDelete({ workspaceId, _id })
+      if (!deleted) throw missing()
+      return deleted.projectId
     },
     async link(_id: string, runId: string, analysisId: string | null) {
       const p = await Pipelines.findOne({ workspaceId, _id }, "projectId").lean()

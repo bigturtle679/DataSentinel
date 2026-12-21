@@ -1,4 +1,5 @@
-import { initMonitor, monitoring, deleteMonitors } from "./monitor.ts"
+import { recovery, initPlans, deletePlans } from "./recovery.ts"
+import { projectMonitors, initMonitor, monitoring, deleteMonitors } from "./monitor.ts"
 import mongoose, { Schema, model } from "mongoose"
 import { mb, type Inputs, type Project } from "../../../packages/shared/src/input.ts"
 import { demo } from "../../../fixtures/demo/index.ts"
@@ -13,6 +14,13 @@ const projectSchema = new Schema(
     normalizedName: String,
     deleting: { type: Boolean, default: false },
     demo: Boolean,
+    revision: { type: Number, default: 0 },
+    edges: [
+      new Schema(
+        { source: { type: String, required: true }, target: { type: String, required: true } },
+        { _id: false },
+      ),
+    ],
   },
   { timestamps: true, versionKey: false },
 )
@@ -31,7 +39,7 @@ const Projects = model("Project", projectSchema),
   Analyses = model("Analysis", analysisSchema)
 export async function connect(uri: string) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 })
-  await Promise.all([Projects.init(), Analyses.init(), initMonitor()])
+  await Promise.all([Projects.init(), Analyses.init(), initMonitor(), initPlans()])
 }
 function found<T>(item: T | null) {
   if (!item) throw new Failure(404, "NOT_FOUND", "Resource unavailable")
@@ -64,10 +72,51 @@ export function workspace(workspaceId: string) {
     }
     return { _id }
   }
+
+  const monitor = monitoring(workspaceId, getProject, async (projectId, _id) =>
+    Boolean(await Analyses.exists({ workspaceId, projectId, _id })),
+  )
   return {
-    monitor: monitoring(workspaceId, getProject, async (projectId, _id) =>
-      Boolean(await Analyses.exists({ workspaceId, projectId, _id })),
-    ),
+    monitor,
+    async removeMonitor(id: string) {
+      const projectId = await monitor.remove(id)
+      await Projects.updateOne(
+        { ...active, _id: projectId },
+        { $pull: { edges: { $or: [{ source: id }, { target: id }] } }, $inc: { revision: 1 } },
+      )
+    },
+    recovery: recovery(workspaceId, {
+      async graph(_id) {
+        const p = found(await Projects.findOne({ ...active, _id }, "revision edges").lean())
+        return { edges: p.edges ?? [], revision: p.revision ?? 0 }
+      },
+      async replace(_id, { edges, revision }) {
+        const check =
+          revision === 0
+            ? { $or: [{ revision: 0 }, { revision: { $exists: false } }] }
+            : { revision }
+        return !!(
+          await Projects.updateOne(
+            { ...active, _id, ...check },
+            { $set: { edges }, $inc: { revision: 1 } },
+          )
+        ).matchedCount
+      },
+      pipelines: (projectId) => projectMonitors(workspaceId, projectId),
+      async review(projectId, _id) {
+        const record = await Analyses.findOne(
+          { workspaceId, projectId, _id },
+          "name summary",
+        ).lean<{
+          name: string
+          summary: { breaking: number; violations: number; verdict: string }
+        }>()
+        if (record) {
+          const { breaking, violations, verdict } = record.summary
+          return { id: _id, name: record.name, breaking, violations, verdict }
+        }
+      },
+    }),
     getProject,
     save,
     projects: () => Projects.find(active, visible).sort({ updatedAt: -1 }).lean(),
@@ -90,6 +139,7 @@ export function workspace(workspaceId: string) {
     },
     async removeProject(_id: string) {
       found(await Projects.findOneAndUpdate({ workspaceId, _id }, { deleting: true }))
+      await deletePlans(workspaceId, _id)
       await deleteMonitors(workspaceId, _id)
       await Analyses.deleteMany({ workspaceId, projectId: _id })
       await Projects.deleteOne({ workspaceId, _id })

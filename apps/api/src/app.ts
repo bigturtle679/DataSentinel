@@ -1,3 +1,4 @@
+import { PlanningError } from "../../../packages/analysis-engine/src/topology.ts"
 import { ingest } from "./monitor.ts"
 import express, { type ErrorRequestHandler, type Request, type Response } from "express"
 import mongoose from "mongoose"
@@ -153,11 +154,36 @@ api.post(
 )
 api.delete(
   "/pipelines/:id",
-  route((s, r) => s.monitor.remove(String(r.params.id)), 204),
+  route((s, r) => s.removeMonitor(String(r.params.id)), 204),
 )
 api.patch(
   "/pipelines/:id",
   route((s, r) => s.monitor.edit(String(r.params.id), r.body), 204),
+)
+
+api.get(
+  "/projects/:id/recovery",
+  route((s, r) => s.recovery.dashboard(String(r.params.id))),
+)
+api.patch(
+  "/projects/:id/dependencies",
+  route((s, r) => s.recovery.saveGraph(String(r.params.id), r.body), 204),
+)
+api.post(
+  "/plans",
+  route((s, r) => s.recovery.create(r.body), 201),
+)
+api.get(
+  "/plans/:id",
+  route((s, r) => s.recovery.get(String(r.params.id))),
+)
+api.patch(
+  "/plans/:id",
+  route((s, r) => s.recovery.advance(String(r.params.id), r.body), 204),
+)
+api.delete(
+  "/plans/:id",
+  route((s, r) => s.recovery.remove(String(r.params.id)), 204),
 )
 const reportLink = z.strictObject({
   runId: z.string().min(1).max(120),
@@ -186,6 +212,7 @@ const errors: ErrorRequestHandler = (err, _req, res, _next) => {
   if (res.headersSent) return _next(err)
   let e = new Failure(500, "INTERNAL", "Unexpected error")
   if (err instanceof Failure) e = err
+  else if (err instanceof PlanningError) e = new Failure(422, "PLANNING", err.message)
   else if (err instanceof z.ZodError) {
     const details = err.issues.map((i) => ({ field: i.path.join("."), reason: i.message }))
     e = new Failure(
