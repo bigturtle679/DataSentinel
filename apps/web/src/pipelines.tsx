@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation } from "@tanstack/react-query"
 import { Activity, Plus, RefreshCw, KeyRound, Trash2 } from "lucide-react"
-import { api, date, type Project, type RecordSummary } from "./api.ts"
+import { api, useMonitors, date, type Project, type RecordSummary } from "./api.ts"
 import { summarize, type Monitor, type Run } from "../../../packages/shared/src/pipelines.ts"
 import "./pipelines.css"
 
@@ -161,11 +161,7 @@ export default function Pipelines({ projects, history }: Props) {
     [expanded, expand] = useState(""),
     [token, setToken] = useState("")
   const editing = form === "new" ? null : form
-  const list = useQuery({
-    queryKey: ["pipelines"],
-    queryFn: () => api<Monitor[]>("/pipelines"),
-    refetchInterval: 15000,
-  })
+  const list = useMonitors()
   const write = useMutation({
     gcTime: 0,
     mutationFn: ({ path, body, method }: Action) =>
@@ -198,6 +194,11 @@ export default function Pipelines({ projects, history }: Props) {
           <h1>Pipeline Monitor</h1>
           <p>Track run outcomes, missed starts and timeouts.</p>
         </div>
+        {!!projects.length && (
+          <Link className="btn" to={"/recovery" + (project ? "?project=" + project : "")}>
+            Plan recovery
+          </Link>
+        )}
         {!!projects.length && !form && !token && (
           <button className="primary" onClick={() => setForm("new")}>
             <Plus />

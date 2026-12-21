@@ -1,0 +1,45 @@
+.recovery > .row select {
+  width: auto;
+  max-width: 100%;
+}
+.recovery .edge-form {
+  padding: 0;
+  border: none;
+  align-items: end;
+}
+.recovery .edge-form label {
+  margin: 0;
+  flex: 1 1 190px;
+}
+.recovery-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+.recovery-grid section {
+  margin: 0;
+}
+.recovery progress {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 9px;
+}
+.recovery .impact,
+.recovery .task {
+  margin: 18px 0;
+  padding: 4px 14px;
+  border-left: 2px solid var(--border);
+}
+.recovery .current,
+.recovery .impact:first-of-type {
+  border-color: var(--accent);
+}
+.recovery .impact p {
+  margin: 2px 0;
+}
+@media (max-width: 900px) {
+  .recovery-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

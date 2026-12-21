@@ -1,3 +1,4 @@
+import type { Monitor } from "../../../packages/shared/src/pipelines.ts"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
 import type { Project } from "../../../packages/shared/src/input.ts"
@@ -64,3 +65,11 @@ export const date = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 export const matches = (text: string, query: string) =>
   text.toLowerCase().includes(query.toLowerCase())
+
+export function useMonitors() {
+  return useQuery({
+    queryKey: ["pipelines"],
+    queryFn: () => api<Monitor[]>("/pipelines"),
+    refetchInterval: 15000,
+  })
+}

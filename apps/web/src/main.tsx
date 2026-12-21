@@ -3,6 +3,7 @@ import { useState, lazy, Suspense } from "react"
 import { BrowserRouter, useLocation, NavLink, Routes, Route, Link } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  ListChecks,
   Activity,
   ShieldCheck,
   History,
@@ -19,6 +20,7 @@ import { Overview, Projects, HistoryPage, Docs } from "./workspace.tsx"
 import "@fontsource-variable/inter/wght.css"
 import "@fontsource/jetbrains-mono/latin-400.css"
 import "./style.css"
+const Recovery = lazy(() => import("./recovery.tsx"))
 const Pipelines = lazy(() => import("./pipelines.tsx"))
 const Wizard = lazy(() => import("./wizard.tsx")),
   Report = lazy(() => import("./report.tsx"))
@@ -31,10 +33,13 @@ const links = [
   ["/analyses/new", SquarePlus, "New Analysis"],
   ["/history", History, "Analysis History"],
   ["/pipelines", Activity, "Pipeline Monitor"],
+  ["/recovery", ListChecks, "Recovery Planner"],
   ["/docs", BookOpen, "Documentation"],
 ] as const
 function App() {
-  const monitor = useLocation().pathname === "/pipelines"
+  const { pathname } = useLocation()
+  const recovery = pathname === "/recovery"
+  const monitor = pathname === "/pipelines"
   const [open, set] = useState(false),
     [light, theme] = useState(localStorage.theme === "light")
   const { data, error, refetch } = useWorkspace()
@@ -47,7 +52,7 @@ function App() {
         <nav>
           {links.map(([path, Icon, text], i) => (
             <div key={path}>
-              {(i === 0 || i === 5) && <small>{i ? "Resources" : "Workspace"}</small>}
+              {(i === 0 || path === "/docs") && <small>{i ? "Resources" : "Workspace"}</small>}
               <NavLink onClick={() => set(false)} to={path}>
                 <Icon />
                 {text}
@@ -66,7 +71,11 @@ function App() {
           <button aria-label="Menu" onClick={() => set(true)} className="mobile">
             <Menu />
           </button>
-          {monitor ? (
+          {recovery ? (
+            <>
+              <ListChecks /> RecoveryPlanner
+            </>
+          ) : monitor ? (
             <>
               <Activity /> PipelineMonitor
             </>
@@ -75,7 +84,9 @@ function App() {
               <Database /> SchemaGuard <span className="muted">/ PostgreSQL</span>
             </>
           )}
-          <span className="ml-auto text-xs">{monitor ? "Run monitoring" : "Static analysis"}</span>
+          <span className="ml-auto text-xs">
+            {recovery ? "Manual recovery" : monitor ? "Run monitoring" : "Static analysis"}
+          </span>
           <button
             onClick={() => {
               localStorage.theme = light ? "dark" : "light"
@@ -101,6 +112,7 @@ function App() {
                 <Route path="/analyses/new" element={<Wizard projects={data.projects} />} />
                 <Route path="/analyses/:id" element={<Report />} />
                 <Route path="/pipelines" element={<Pipelines {...data} />} />
+                <Route path="/recovery" element={<Recovery projects={data.projects} />} />
                 <Route path="/docs" element={<Docs />} />
                 <Route path="*" element={<Link to="/">Return to overview</Link>} />
               </Routes>

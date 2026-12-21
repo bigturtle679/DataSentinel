@@ -287,8 +287,11 @@ export function Projects({ projects, history }: Props) {
             <button
               title="Delete project"
               onClick={() =>
-                confirm("Delete " + p.name + " and all its analyses, pipelines and run history?") &&
-                write.mutate({ path: "/projects/" + p._id, method: "DELETE" })
+                confirm(
+                  "Delete " +
+                    p.name +
+                    " and all its analyses, pipelines, recovery plans and run history?",
+                ) && write.mutate({ path: "/projects/" + p._id, method: "DELETE" })
               }
             >
               <Trash2 />
