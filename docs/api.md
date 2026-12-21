@@ -1,6 +1,6 @@
 # REST reference
 
-Use /api/v1. All writes require the configured Origin or local server origin. Send application/json for POST and PATCH. Retain the ds cookie across calls. Standard successes wrap data in {"success":true,"data":...}. POST creates return 201, validation and reads 200. DELETE returns 204 with no body. Examples abbreviate returned documents. Replace :id with the relevant 24-digit hexadecimal identifier.
+Use /api/v1. Browser writes require the configured Origin or local server origin. Send application/json for POST and PATCH. Retain the ds cookie across calls. Standard successes wrap data in {"success":true,"data":...}. POST creates return 201, validation and reads 200. DELETE returns 204 with no body. Examples abbreviate returned documents. Replace :id with the relevant 24-digit hexadecimal identifier.
 
 | Method and path                      | Request body                                            | Returned data                                                                                                                     |
 | ------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,3 +50,7 @@ The saved record contains a COLUMN_REMOVED finding, a BROKEN_REFERENCE and a new
 ```
 
 Parser errors can include line and column. Input errors use 400, forbidden origins 403, unavailable resources 404, conflicts 409, oversized requests or reports 413, wrong content 415 and unsupported SQL 422. Rate limits and worker contention return 429. Unexpected errors return 500, unavailable MongoDB 503 and worker timeouts 504. Health is a connectivity probe with a boolean database field. Retry a failed delete by ID. Check history before retrying an interrupted POST because there is no idempotency key.
+
+## PipelineMonitor
+
+See [the pipeline reference](pipeline-monitor.md) for registration, key rotation, run history and report linking. POST /api/v1/events is the exception to browser cookie and Origin requirements. It authenticates each job with its own write-only bearer key.

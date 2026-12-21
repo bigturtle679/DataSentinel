@@ -1,8 +1,8 @@
-# DataSentinel · SchemaGuard
+# DataSentinel · SchemaGuard and PipelineMonitor
 
 Detect breaking changes before they break your data pipelines.
 
-A database change can pass syntax checks and still break an analytics query. SchemaGuard compares two PostgreSQL CREATE TABLE snapshots, traces changes to downstream SELECT queries and checks consumer contracts before release. All analysis is static.
+A database change can pass syntax checks and still break an analytics query. SchemaGuard compares two PostgreSQL CREATE TABLE snapshots, traces changes to downstream SELECT queries and checks consumer contracts before release. Schema analysis is static. PipelineMonitor also records real job events, flags late or failed runs and connects investigations to saved schema reviews.
 
 ![Northstar report](docs/screenshots/report.png)
 
@@ -46,7 +46,13 @@ Check [API health](http://localhost:5000/api/v1/health). Defaults work without a
 
 **Privacy.** Remove credentials and sensitive records first. SQL, queries and contracts are saved in MongoDB with each report. A browser cookie controls workspace access. Losing it may leave saved data inaccessible. JSON exports include source inputs.
 
-## First review
+## Phase 2 · Monitor a job
+
+Open [Pipeline Monitor](http://localhost:5000/pipelines) in the compiled local app. Register a pipeline under a project, save its write-only key and run the sample order rollup. See the [setup walkthrough and event API](docs/pipeline-monitor.md) for the exact commands and failure example. The monitor refreshes every 15 seconds and keeps up to 50 completed runs per pipeline.
+
+![Pipeline Monitor](docs/screenshots/pipelines.png)
+
+## First schema review
 
 1. Select **Run Demo Analysis** on an empty workspace or **Load Demo Project** later. Northstar Commerce supplies ten existing tables, eleven proposed tables, eight queries and three contracts through the ordinary analysis engine.
 2. Expand the risk calculation. The verified fixtures produce 13 changes, four breaking changes, six affected queries and four active violations across two failing contracts. Risk reaches 100.
@@ -75,6 +81,8 @@ Add a query named Revenue with `SELECT SUM(amount) FROM orders`. The change leav
 ```mermaid
 flowchart LR
   Web[React + Vite] --> API[Express API]
+  API --> Monitor[Pipeline events and run history]
+  Monitor --> Mongo
   API --> Store[Workspace service]
   Store --> Mongo[(MongoDB)]
   Store --> Worker[Node worker]
@@ -111,11 +119,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Use npm run format to apply Prettier. Tests require local MongoDB. E2E uses port 5017. On Windows ARM64 the verified run passed 84 Vitest tests and two Playwright scenarios. Engine statement coverage was 99.02% and branch coverage 95.27%. See [testing](docs/testing.md) and [five Code0 reviews](docs/code0-usage.md).
+Use npm run format to apply Prettier. Tests require local MongoDB. E2E uses port 5017. On Windows ARM64 the verified run passed 92 Vitest tests and three Playwright scenarios. Engine statement coverage was 99.02% and branch coverage 95.27%. See [testing](docs/testing.md) and [five Code0 reviews](docs/code0-usage.md).
 
 ## Boundaries and next steps
 
-Phase 1 supports a [PostgreSQL subset](docs/limitations.md). Supply complete snapshots. Migration scripts and live connections are outside scope. Nested SQL can require manual review. Rename suggestions are uncertain. The next engineering priorities are richer query scopes, paginated server-side history and transactional cleanup. Future work could add a CLI and read-only metadata adapters.
+SchemaGuard supports a [PostgreSQL subset](docs/limitations.md). Supply complete snapshots. Migration scripts and live connections are outside scope. Nested SQL can require manual review. Rename suggestions are uncertain. The next engineering priorities are richer query scopes, paginated server-side history and transactional cleanup. Future work could add a CLI and read-only metadata adapters.
 
 [Demo and assessment notes](docs/delivery.md) · [Interview preparation](docs/interview-preparation.md)
 
