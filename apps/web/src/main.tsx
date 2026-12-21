@@ -1,8 +1,9 @@
 import { createRoot } from "react-dom/client"
 import { useState, lazy, Suspense } from "react"
-import { BrowserRouter, NavLink, Routes, Route, Link } from "react-router-dom"
+import { BrowserRouter, useLocation, NavLink, Routes, Route, Link } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  Activity,
   ShieldCheck,
   History,
   LayoutGrid,
@@ -18,6 +19,7 @@ import { Overview, Projects, HistoryPage, Docs } from "./workspace.tsx"
 import "@fontsource-variable/inter/wght.css"
 import "@fontsource/jetbrains-mono/latin-400.css"
 import "./style.css"
+const Pipelines = lazy(() => import("./pipelines.tsx"))
 const Wizard = lazy(() => import("./wizard.tsx")),
   Report = lazy(() => import("./report.tsx"))
 const client = new QueryClient({
@@ -28,9 +30,11 @@ const links = [
   ["/projects", Folder, "Projects"],
   ["/analyses/new", SquarePlus, "New Analysis"],
   ["/history", History, "Analysis History"],
+  ["/pipelines", Activity, "Pipeline Monitor"],
   ["/docs", BookOpen, "Documentation"],
 ] as const
 function App() {
+  const monitor = useLocation().pathname === "/pipelines"
   const [open, set] = useState(false),
     [light, theme] = useState(localStorage.theme === "light")
   const { data, error, refetch } = useWorkspace()
@@ -43,7 +47,7 @@ function App() {
         <nav>
           {links.map(([path, Icon, text], i) => (
             <div key={path}>
-              {(i === 0 || i === 4) && <small>{i ? "Resources" : "Workspace"}</small>}
+              {(i === 0 || i === 5) && <small>{i ? "Resources" : "Workspace"}</small>}
               <NavLink onClick={() => set(false)} to={path}>
                 <Icon />
                 {text}
@@ -62,8 +66,16 @@ function App() {
           <button aria-label="Menu" onClick={() => set(true)} className="mobile">
             <Menu />
           </button>
-          <Database /> SchemaGuard <span className="muted">/ PostgreSQL</span>
-          <span className="ml-auto text-xs">Static analysis</span>
+          {monitor ? (
+            <>
+              <Activity /> PipelineMonitor
+            </>
+          ) : (
+            <>
+              <Database /> SchemaGuard <span className="muted">/ PostgreSQL</span>
+            </>
+          )}
+          <span className="ml-auto text-xs">{monitor ? "Run monitoring" : "Static analysis"}</span>
           <button
             onClick={() => {
               localStorage.theme = light ? "dark" : "light"
@@ -88,6 +100,7 @@ function App() {
                 <Route path="/history" element={<HistoryPage {...data} />} />
                 <Route path="/analyses/new" element={<Wizard projects={data.projects} />} />
                 <Route path="/analyses/:id" element={<Report />} />
+                <Route path="/pipelines" element={<Pipelines {...data} />} />
                 <Route path="/docs" element={<Docs />} />
                 <Route path="*" element={<Link to="/">Return to overview</Link>} />
               </Routes>

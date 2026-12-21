@@ -16,7 +16,7 @@ const api = express.Router()
 const connected = () => mongoose.connection.readyState === 1
 app.use(helmet({ contentSecurityPolicy: { directives: { "upgrade-insecure-requests": null } } }))
 app.use("/api/v1", api)
-api.use((req, res, next) => {
+api.use((_req, res, next) => {
   res.locals.id = randomUUID()
   res.set("Cache-Control", "no-store")
   next()

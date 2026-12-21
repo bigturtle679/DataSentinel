@@ -1,0 +1,71 @@
+.monitor .tools select,
+.run-history .row select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.monitor .running {
+  color: #38bdf8;
+}
+.light .monitor .running {
+  color: #0369a1;
+}
+.monitor .tiles label {
+  min-width: 0;
+  margin: 0;
+}
+.monitor .tiles section {
+  padding: 16px;
+}
+.monitor .tiles h2 {
+  font-size: 28px;
+}
+.monitor .ticks {
+  display: flex;
+  gap: 4px;
+  flex-basis: 60%;
+  height: 24px;
+}
+.ticks i {
+  flex: 1;
+  max-width: 18px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.run-history {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+}
+.run-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.run-list {
+  overflow: auto;
+  max-height: 330px;
+}
+.run-list button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.monitor .run-list button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.run-detail {
+  min-width: 0;
+}
+.key-notice > code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .run-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .run-list {
+    max-height: 180px;
+  }
+}

@@ -287,7 +287,7 @@ export function Projects({ projects, history }: Props) {
             <button
               title="Delete project"
               onClick={() =>
-                confirm("Delete " + p.name + " and all its analyses?") &&
+                confirm("Delete " + p.name + " and all its analyses, pipelines and run history?") &&
                 write.mutate({ path: "/projects/" + p._id, method: "DELETE" })
               }
             >
@@ -301,6 +301,9 @@ export function Projects({ projects, history }: Props) {
           <div className="row">
             <Link to={"/history?project=" + p._id}>
               View analyses ({history.filter((h) => h.projectId === p._id).length})
+            </Link>
+            <Link className="btn" to={"/pipelines?project=" + p._id}>
+              Pipelines
             </Link>
             <Link className="btn" to={"/analyses/new?project=" + p._id}>
               New Analysis
