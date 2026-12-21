@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "example:orders": "node examples/orders.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
