@@ -60,9 +60,14 @@ function transition(runs: Run[], incoming: Run) {
   const active = sorted.filter((r) => r.status === "running")
   if (active.length > 50)
     throw new Failure(409, "ACTIVE_LIMIT", "Finish pending runs before starting more.")
-  let completed = 0
-  const retained = sorted.filter((r) => r.status === "running" || ++completed <= 50)
-  if (!retained.includes(incoming))
+
+  // Retain by finish time, display by start time. A long-running job may finish last.
+  const completed = sorted
+    .filter((r) => r.status !== "running")
+    .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
+    .slice(0, 50)
+  const retained = sorted.filter((r) => r.status === "running" || completed.includes(r))
+  if (!previous && !retained.includes(incoming))
     throw new Failure(409, "EXPIRED", "Run is older than retained history.")
   return retained
 }

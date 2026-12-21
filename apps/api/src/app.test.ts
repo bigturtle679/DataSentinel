@@ -178,3 +178,20 @@ it("only links reports from the same project and retains links on completion", a
   await link(null).expect(204)
   expect((await client.get(root + "/pipelines")).body.data[0].runs[0].analysisId).toBeUndefined()
 })
+it("keeps late completions after 50 newer starts without trapping an overdue run", async () => {
+  const { token } = await setup("Long history")
+  await sendRun(token, start).expect(204)
+  for (let i = 1; i <= 50; i++) {
+    const time = new Date(Date.parse(start.startedAt) + i * 1000).toISOString()
+    await sendRun(token, {
+      runId: "batch-" + i,
+      status: "succeeded",
+      startedAt: time,
+      finishedAt: time,
+    }).expect(204)
+  }
+  await sendRun(token, finish).expect(204)
+  const runs = (await client.get(root + "/pipelines")).body.data[0].runs
+  expect(runs).toHaveLength(50)
+  expect(runs[49]).toMatchObject({ runId: start.runId, status: "failed" })
+}, 15000)
