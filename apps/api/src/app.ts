@@ -155,6 +155,10 @@ api.delete(
   "/pipelines/:id",
   route((s, r) => s.monitor.remove(String(r.params.id)), 204),
 )
+api.patch(
+  "/pipelines/:id",
+  route((s, r) => s.monitor.edit(String(r.params.id), r.body), 204),
+)
 const reportLink = z.strictObject({
   runId: z.string().min(1).max(120),
   analysisId: z

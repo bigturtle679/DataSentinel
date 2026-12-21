@@ -157,21 +157,27 @@ function RunHistory({
 export default function Pipelines({ projects, history }: Props) {
   const [params, setParams] = useSearchParams(),
     project = params.get("project") ?? ""
-  const [creating, setCreating] = useState(false),
+  const [form, setForm] = useState<Monitor | "new" | null>(null),
     [expanded, expand] = useState(""),
     [token, setToken] = useState("")
+  const editing = form === "new" ? null : form
   const list = useQuery({
     queryKey: ["pipelines"],
     queryFn: () => api<Monitor[]>("/pipelines"),
     refetchInterval: 15000,
   })
   const write = useMutation({
+    gcTime: 0,
     mutationFn: ({ path, body, method }: Action) =>
       api<{ token: string; _id?: string } | undefined>(path, body, method),
-    onSuccess: async (result) => {
+    onSuccess: async (result, action) => {
+      if (
+        action.path === "/pipelines" ||
+        (action.method === "PATCH" && !action.path.endsWith("/report"))
+      )
+        setForm(null)
       if (result?.token) setToken(result.token)
       if (result?._id) {
-        setCreating(false)
         expand(result._id)
       }
       await list.refetch()
@@ -192,23 +198,33 @@ export default function Pipelines({ projects, history }: Props) {
           <h1>Pipeline Monitor</h1>
           <p>Track run outcomes, missed starts and timeouts.</p>
         </div>
-        {!!projects.length && !creating && !token && (
-          <button className="primary" onClick={() => setCreating(true)}>
+        {!!projects.length && !form && !token && (
+          <button className="primary" onClick={() => setForm("new")}>
             <Plus />
             Add pipeline
           </button>
         )}
       </div>
-      {token && <KeyNotice token={token} close={() => setToken("")} />}
-      {creating && (
+      {token && (
+        <KeyNotice
+          token={token}
+          close={() => {
+            setToken("")
+            write.reset()
+          }}
+        />
+      )}
+      {form && (
         <form
+          key={editing?._id ?? "new"}
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
-            const projectId = String(f.get("projectId"))
+            const projectId = editing?.projectId ?? String(f.get("projectId"))
             if (project) setParams({ project: projectId })
             write.mutate({
-              path: "/pipelines",
+              path: editing ? "/pipelines/" + editing._id : "/pipelines",
+              method: editing ? "PATCH" : "POST",
               body: {
                 projectId,
                 name: f.get("name"),
@@ -218,11 +234,16 @@ export default function Pipelines({ projects, history }: Props) {
             })
           }}
         >
-          <h3>Register a pipeline</h3>
+          <h3>{editing ? "Edit pipeline" : "Register a pipeline"}</h3>
           <div className="tiles">
             <label>
               Project
-              <select required name="projectId" defaultValue={project || projects[0]?._id}>
+              <select
+                required
+                name="projectId"
+                disabled={!!editing}
+                defaultValue={editing?.projectId || project || projects[0]?._id}
+              >
                 {projects.map((x) => (
                   <option key={x._id} value={x._id}>
                     {x.name}
@@ -232,7 +253,13 @@ export default function Pipelines({ projects, history }: Props) {
             </label>
             <label>
               Pipeline name
-              <input required maxLength={80} name="name" placeholder="Daily order rollup" />
+              <input
+                required
+                maxLength={80}
+                name="name"
+                defaultValue={editing?.name}
+                placeholder="Daily order rollup"
+              />
             </label>
           </div>
           <div className="tiles">
@@ -244,23 +271,30 @@ export default function Pipelines({ projects, history }: Props) {
                 required
                 min={1}
                 max={525600}
-                defaultValue={1440}
+                defaultValue={editing?.intervalMinutes ?? 1440}
               />
             </label>
             <label>
               Maximum runtime (minutes)
-              <input name="timeout" required min={1} max={525600} defaultValue={60} type="number" />
+              <input
+                name="timeout"
+                required
+                min={1}
+                max={525600}
+                defaultValue={editing?.timeoutMinutes ?? 60}
+                type="number"
+              />
             </label>
           </div>
           <div className="row">
             <button className="primary" disabled={pending}>
-              Create pipeline
+              {editing ? "Save changes" : "Create pipeline"}
             </button>
             <button
               type="button"
               onClick={() => {
                 write.reset()
-                setCreating(false)
+                setForm(null)
               }}
             >
               Cancel
@@ -291,7 +325,7 @@ export default function Pipelines({ projects, history }: Props) {
       </div>
       {list.isPending ? (
         <p>Loading runs…</p>
-      ) : !rows.length && !creating && !list.error ? (
+      ) : !rows.length && !form && !list.error ? (
         <section>
           <Activity />
           <h2>Connect your first job</h2>
@@ -354,7 +388,16 @@ export default function Pipelines({ projects, history }: Props) {
               {expanded === p._id ? "Hide runs" : "View runs"} ({p.runs.length})
             </button>
             <button
-              disabled={pending || !!token}
+              disabled={pending || !!form || !!token}
+              onClick={() => {
+                setForm(p)
+                window.scrollTo(0, 0)
+              }}
+            >
+              Edit pipeline
+            </button>
+            <button
+              disabled={pending || !!token || !!form}
               onClick={() =>
                 confirm("Revoke the existing key immediately?") &&
                 write.mutate({ path: "/pipelines/" + p._id + "/key", body: {} })
@@ -364,7 +407,7 @@ export default function Pipelines({ projects, history }: Props) {
               Rotate key
             </button>
             <button
-              disabled={pending}
+              disabled={pending || !!form || !!token}
               aria-label={"Delete " + p.name}
               onClick={() => {
                 if (confirm("Delete " + p.name + ", its history and key?")) {

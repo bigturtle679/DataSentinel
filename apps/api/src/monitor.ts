@@ -126,6 +126,14 @@ export function monitoring(
       }
       return { _id: p.id, token }
     },
+    async edit(_id: string, body: unknown) {
+      const { projectId, ...data } = pipelineInput.parse(body)
+      const result = await Pipelines.updateOne(
+        { workspaceId, _id, projectId },
+        { $set: { ...data, normalizedName: data.name.toLowerCase() }, $inc: { __v: 1 } },
+      )
+      if (!result.matchedCount) throw missing()
+    },
     async rotate(_id: string) {
       const token = randomBytes(32).toString("hex")
       if (
