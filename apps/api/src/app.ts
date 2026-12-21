@@ -1,3 +1,4 @@
+import { ingest } from "./monitor.ts"
 import express, { type ErrorRequestHandler, type Request, type Response } from "express"
 import mongoose from "mongoose"
 import { randomBytes, createHash, randomUUID } from "node:crypto"
@@ -18,6 +19,25 @@ app.use("/api/v1", api)
 api.use((req, res, next) => {
   res.locals.id = randomUUID()
   res.set("Cache-Control", "no-store")
+  next()
+})
+api.use(
+  rateLimit({
+    windowMs: 60000,
+    limit: 180,
+    handler: () => {
+      throw new Failure(429, "LIMIT", "Please retry in a minute")
+    },
+  }),
+)
+
+api.post("/events", express.json({ limit: "12kb" }), async (req, res) => {
+  if (!connected()) throw new Failure(503, "DATABASE", "Database unavailable")
+  if (!req.is("application/json")) throw new Failure(415, "CONTENT", "Use application/json")
+  await ingest(req.get("authorization"), req.body)
+  res.status(204).end()
+})
+api.use((req, res, next) => {
   const origin = req.get("origin")
   const prod = config.NODE_ENV === "production"
   if (
@@ -40,15 +60,6 @@ api.use((req, res, next) => {
   res.locals.store = workspace(createHash("sha256").update(token).digest("hex"))
   next()
 })
-api.use(
-  rateLimit({
-    windowMs: 60000,
-    limit: 180,
-    handler: () => {
-      throw new Failure(429, "LIMIT", "Please retry in a minute")
-    },
-  }),
-)
 api.get("/health", (_, res) =>
   res
     .status(connected() ? 200 : 503)
@@ -127,6 +138,37 @@ api.get("/analyses/:id/export", async (req, res) => {
   const record = await res.locals.store.getAnalysis(req.params.id)
   res.attachment("datasentinel-" + req.params.id + ".json").json(record)
 })
+
+api.get(
+  "/pipelines",
+  route((s) => s.monitor.list()),
+)
+api.post(
+  "/pipelines",
+  route((s, r) => s.monitor.create(r.body), 201),
+)
+api.post(
+  "/pipelines/:id/key",
+  route((s, r) => s.monitor.rotate(String(r.params.id))),
+)
+api.delete(
+  "/pipelines/:id",
+  route((s, r) => s.monitor.remove(String(r.params.id)), 204),
+)
+const reportLink = z.strictObject({
+  runId: z.string().min(1).max(120),
+  analysisId: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .nullable(),
+})
+api.patch(
+  "/pipelines/:id/report",
+  route((s, r) => {
+    const { runId, analysisId } = reportLink.parse(r.body)
+    return s.monitor.link(String(r.params.id), runId, analysisId)
+  }, 204),
+)
 api.post(
   "/demo",
   route((s) => s.demonstration(), 201),
@@ -148,8 +190,9 @@ const errors: ErrorRequestHandler = (err, _req, res, _next) => {
       details[0].reason,
       details,
     )
-  } else if (err.code === 11000) e = new Failure(409, "DUPLICATE", "Project name already exists")
-  else if (err.status === 413) e = new Failure(413, "SIZE", "Request exceeds 5 MiB")
+  } else if (err.code === 11000) e = new Failure(409, "DUPLICATE", "Name already exists")
+  else if (err.status === 413)
+    e = new Failure(413, "SIZE", "Request exceeds the endpoint size limit")
   else if (err.status === 400) e = new Failure(400, "JSON", "Malformed JSON")
   else if (!connected() || err.name === "MongoNetworkError")
     e = new Failure(503, "DATABASE", "Database unavailable")

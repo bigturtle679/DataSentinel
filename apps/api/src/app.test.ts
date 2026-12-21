@@ -79,3 +79,102 @@ it("reuses demonstration project", async () => {
     .set("Origin", origin)
     .expect(204)
 })
+const sendRun = (token: string, data: object) =>
+  request(app)
+    .post(root + "/events")
+    .set("Authorization", "Bearer " + token)
+    .send(data)
+const setup = async (name: string) => {
+  const projectId = (await post("/projects", { name })).body.data._id
+  const body = { projectId, name: "Daily load", intervalMinutes: 1440, timeoutMinutes: 60 }
+  const { _id, token } = (await post("/pipelines", body).expect(201)).body.data
+  return { body, token, path: root + "/pipelines/" + _id }
+}
+const start = { runId: "load-1", status: "running", startedAt: "2026-01-01T01:00:00Z" }
+const finish = {
+  ...start,
+  status: "failed",
+  finishedAt: "2026-01-01T01:02:00Z",
+  error: "Column missing",
+}
+it("isolates keys, revokes old credentials and cascades on project deletion", async () => {
+  const { token, body, path } = await setup("Reports")
+  await post("/pipelines", { ...body, name: "daily LOAD" }).expect(409)
+  await other
+    .post(root + "/pipelines")
+    .set("Origin", origin)
+    .send(body)
+    .expect(404)
+  await other
+    .post(path + "/key")
+    .set("Origin", origin)
+    .send({})
+    .expect(404)
+  await other.delete(path).set("Origin", origin).expect(404)
+  await request(app)
+    .post(root + "/events")
+    .send(start)
+    .expect(401)
+  await sendRun(token, { ...start, rows: 2 }).expect(400)
+  const key = (
+    await client
+      .post(path + "/key")
+      .set("Origin", origin)
+      .send({})
+      .expect(200)
+  ).body.data.token
+  await sendRun(token, start).expect(404)
+  await sendRun(key, start).expect(204)
+  expect((await other.get(root + "/pipelines")).body.data).toEqual([])
+  const view = (await client.get(root + "/pipelines")).body.data[0]
+  expect(Object.keys(view).sort()).toEqual([
+    "_id",
+    "createdAt",
+    "intervalMinutes",
+    "name",
+    "projectId",
+    "runs",
+    "timeoutMinutes",
+  ])
+  await client
+    .delete(root + "/projects/" + body.projectId)
+    .set("Origin", origin)
+    .expect(204)
+  await sendRun(key, finish).expect(404)
+})
+it("accepts exact replays and prevents competing outcomes or changed start times", async () => {
+  const { token, path } = await setup("Events")
+  await sendRun(token, start).expect(204)
+  await sendRun(token, start).expect(204)
+  await sendRun(token, { ...start, startedAt: "2026-01-01T00:00:00Z" }).expect(409)
+  const responses = await Promise.all([
+    sendRun(token, finish),
+    sendRun(token, { ...finish, error: "Different outcome" }),
+  ])
+  expect(responses.map((r) => r.status).sort()).toEqual([204, 409])
+  const stored = (await client.get(root + "/pipelines")).body.data[0].runs
+  expect(stored).toHaveLength(1)
+  await sendRun(token, stored[0]).expect(204)
+  await sendRun(token, start).expect(409)
+  await client.delete(path).set("Origin", origin).expect(204)
+  await sendRun(token, finish).expect(404)
+})
+it("only links reports from the same project and retains links on completion", async () => {
+  const { token, body, path } = await setup("Matching")
+  const report = (await post("/analyses", { ...demo, name: "Review", projectId: body.projectId }))
+    .body.data._id
+  const different = (await post("/demo", {})).body.data._id
+  const link = (analysisId: string | null) =>
+    client
+      .patch(path + "/report")
+      .set("Origin", origin)
+      .send({ runId: start.runId, analysisId })
+  await sendRun(token, { ...start, analysisId: report }).expect(400)
+  await sendRun(token, start).expect(204)
+  await link(different).expect(404)
+  await link(report).expect(204)
+  await sendRun(token, finish).expect(204)
+  expect((await client.get(root + "/pipelines")).body.data[0].runs[0].analysisId).toBe(report)
+  await link(null).expect(204)
+  expect((await client.get(root + "/pipelines")).body.data[0].runs[0].analysisId).toBeUndefined()
+})
