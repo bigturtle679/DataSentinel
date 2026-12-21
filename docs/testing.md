@@ -23,3 +23,9 @@ Corrections included narrowing optional parser statements, matching search again
 The expanded suite passed 92 Vitest tests in four files and three Chromium workflows. Strict type checks, ESLint and the production build passed. Coverage configuration continues to measure the SchemaGuard engine only.
 
 Pipeline tests verify schedule and runtime boundaries, overlapping runs, UTC offsets, invalid timestamps, key revocation, project deletion, competing updates, idempotent replays and same-project report links. A 51-run regression exposed an overdue run that could never finish after 50 newer runs. Keeping completed events by finish time fixed it. The new browser workflow registers a pipeline, invokes the example Node job twice with valid and missing inputs, verifies the failure and row count, links a report, reloads the page, edits the timeout, checks mobile overflow and deletes the pipeline.
+
+## Phase 3 regression run · 21 December 2026 IST
+
+106 Vitest tests across six files and four Playwright workflows passed. The expanded engine coverage includes recovery and graph traversal, with 99.18% statements (487/491) and 94.43% branches (424/449). The earlier Phase 2 figures cover the original engine scope.
+
+Tests include multi-parent ordering, invalid graphs, six diagnosis categories, missing and overdue events, missing report evidence, stale versions, workspace isolation, project deletion and snapshot retention. Chromium registered two pipelines, posted a failure, linked a review and saved a dependency. It verified a six-step plan, reload, JSON export, undo, mobile width and confirmed deletion.

@@ -54,3 +54,7 @@ Parser errors can include line and column. Input errors use 400, forbidden origi
 ## PipelineMonitor
 
 See [the pipeline reference](pipeline-monitor.md) for registration, key rotation, run history and report linking. POST /api/v1/events is the exception to browser cookie and Origin requirements. It authenticates each job with its own write-only bearer key.
+
+## RecoveryPlanner
+
+The [recovery API reference](recovery-planner.md#api) covers project dependencies, saved snapshots and versioned checklist edits.
