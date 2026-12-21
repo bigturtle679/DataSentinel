@@ -119,4 +119,4 @@ Phase 1 supports a [PostgreSQL subset](docs/limitations.md). Supply complete sna
 
 [Demo and assessment notes](docs/delivery.md) · [Interview preparation](docs/interview-preparation.md)
 
-Made by **Chaturvedi Abeer**.
+Made by **Parth Mande**.
