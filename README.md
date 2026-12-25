@@ -1,4 +1,4 @@
-# DataSentinel · SchemaGuard, PipelineMonitor and RecoveryPlanner
+# DataSentinel · SchemaGuard, PipelineMonitor, RecoveryPlanner and DataQuality
 
 Detect breaking changes before they break your data pipelines.
 
@@ -46,6 +46,12 @@ Check [API health](http://localhost:5000/api/v1/health). Defaults work without a
 
 **Privacy.** Remove credentials and sensitive records first. SQL, queries and contracts are saved in MongoDB with each report. A browser cookie controls workspace access. Losing it may leave saved data inaccessible. JSON exports include source inputs.
 
+## Phase 4 · Check batch quality
+
+Open [Data Quality](http://localhost:5000/quality) in the compiled local app. Choose a project, select **Load sample** and **Run checks and save**. Five rules flag three affected orders. Reuse the rules on another file or link a completed pipeline run to investigate failed output in Recovery Planner. See the [walkthrough, corrected CSV and API](docs/data-quality.md).
+
+![Data Quality report](docs/screenshots/quality.png)
+
 ## Phase 3 · Plan a recovery
 
 Open [Recovery Planner](http://localhost:5000/recovery) in the compiled local app. Define pipeline dependencies, select a failed or late job and review potential causes. Save an ordered checklist, track manual progress and export a plan. No job execution is triggered. See the [recovery guide](docs/recovery-planner.md) for the walkthrough and API.
@@ -91,6 +97,9 @@ flowchart LR
   Monitor --> Mongo
   API --> Recovery[Recovery plans and dependency order]
   Recovery --> Mongo
+  Worker --> Quality[CSV profiles and checks]
+  Quality --> Mongo
+  Quality --> Recovery
   API --> Store[Workspace service]
   Store --> Mongo[(MongoDB)]
   Store --> Worker[Node worker]
@@ -127,7 +136,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Use npm run format to apply Prettier. Tests require local MongoDB. E2E uses port 5017. On Windows ARM64 the verified run passed 106 Vitest tests and four Playwright scenarios. Engine statement coverage was 99.18% and branch coverage 94.43%. See [testing](docs/testing.md) and [five Code0 reviews](docs/code0-usage.md).
+Use npm run format to apply Prettier. Tests require local MongoDB. E2E uses port 5017. On Windows ARM64 the verified run passed 122 Vitest tests and five Playwright scenarios. Engine statement coverage was 99.27% and branch coverage 94.66%. See [testing](docs/testing.md) and [five Code0 reviews](docs/code0-usage.md).
 
 ## Boundaries and next steps
 

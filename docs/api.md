@@ -58,3 +58,7 @@ See [the pipeline reference](pipeline-monitor.md) for registration, key rotation
 ## RecoveryPlanner
 
 The [recovery API reference](recovery-planner.md#api) covers project dependencies, saved snapshots and versioned checklist edits.
+
+## DataQuality
+
+See the [quality API](data-quality.md#api) for CSV profiling, report history and planning from a failed report.
