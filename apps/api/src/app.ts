@@ -1,3 +1,4 @@
+import { csvInput } from "../../../packages/shared/src/quality.ts"
 import { PlanningError } from "../../../packages/analysis-engine/src/topology.ts"
 import { ingest } from "./monitor.ts"
 import express, { type ErrorRequestHandler, type Request, type Response } from "express"
@@ -184,6 +185,27 @@ api.patch(
 api.delete(
   "/plans/:id",
   route((s, r) => s.recovery.remove(String(r.params.id)), 204),
+)
+
+api.post(
+  "/quality/profile",
+  route((_, r) => runJob({ csv: z.strictObject({ csv: csvInput }).parse(r.body).csv, rules: [] })),
+)
+api.post(
+  "/quality",
+  route((s, r) => s.quality.create(r.body), 201),
+)
+api.get(
+  "/projects/:id/quality",
+  route((s, r) => s.quality.list(String(r.params.id))),
+)
+api.get(
+  "/quality/:id",
+  route((s, r) => s.quality.get(String(r.params.id))),
+)
+api.delete(
+  "/quality/:id",
+  route((s, r) => s.quality.remove(String(r.params.id)), 204),
 )
 const reportLink = z.strictObject({
   runId: z.string().min(1).max(120),

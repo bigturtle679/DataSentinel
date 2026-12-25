@@ -236,3 +236,51 @@ it("rejects cycles, stale updates and foreign resources and preserves a plan sna
     .expect(204)
   await client.get(url).expect(404)
 })
+it("profiles privately and scopes quality reports, links and deletion", async () => {
+  const { body, path, token } = await setup("Quality")
+  const { projectId } = body
+  const data = {
+    projectId,
+    name: "Customers",
+    csv: "id,email\n1,private@example.org\n1,",
+    rules: [{ kind: "unique", column: "id" }],
+    link: { pipelineId: path.split("/").at(-1), runId: start.runId },
+  }
+  const profile = await post("/quality/profile", { csv: data.csv }).expect(200)
+  expect(profile.text).not.toContain("private@example.org")
+  await post("/quality/profile", { csv: 'id\n"secret' }).expect(422)
+  await post("/quality/profile", { csv: "x".repeat(1048577) }).expect(413)
+  await sendRun(token, start).expect(204)
+  await post("/quality", data).expect(404)
+  await sendRun(token, finish).expect(204)
+  await post("/quality", { ...data, rules: [{ kind: "date", column: "absent" }] }).expect(422)
+  const save = async () =>
+    root + "/quality/" + (await post("/quality", data).expect(201)).body.data._id
+  const url = await save()
+  const report = await client.get(url).expect(200)
+  expect(report.body.data).toMatchObject({
+    status: "Fail",
+    affected: 2,
+    rows: 2,
+    pipelineName: "Daily load",
+  })
+  expect(report.text).not.toContain("private@example.org")
+  expect(report.body.data.workspaceId).toBeUndefined()
+  const stored = await mongoose.connection.collection("qualityreports").findOne({ projectId })
+  expect(stored).toBeTruthy()
+  expect(JSON.stringify(stored)).not.toContain("private@example.org")
+  await other.get(url).expect(404)
+  await other.delete(url).set("Origin", origin).expect(404)
+  await other
+    .post(root + "/quality")
+    .set("Origin", origin)
+    .send(data)
+    .expect(404)
+  const project = root + "/projects/" + projectId
+  expect((await client.get(project + "/quality")).body.data).toHaveLength(1)
+  await client.delete(url).set("Origin", origin).expect(204)
+  await client.get(url).expect(404)
+  const second = await save()
+  await client.delete(project).set("Origin", origin).expect(204)
+  await client.get(second).expect(404)
+})

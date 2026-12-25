@@ -1,3 +1,4 @@
+import { quality, initQuality, deleteQuality } from "./quality.ts"
 import { recovery, initPlans, deletePlans } from "./recovery.ts"
 import { projectMonitors, initMonitor, monitoring, deleteMonitors } from "./monitor.ts"
 import mongoose, { Schema, model } from "mongoose"
@@ -39,7 +40,7 @@ const Projects = model("Project", projectSchema),
   Analyses = model("Analysis", analysisSchema)
 export async function connect(uri: string) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 })
-  await Promise.all([Projects.init(), Analyses.init(), initMonitor(), initPlans()])
+  await Promise.all([Projects.init(), Analyses.init(), initMonitor(), initPlans(), initQuality()])
 }
 function found<T>(item: T | null) {
   if (!item) throw new Failure(404, "NOT_FOUND", "Resource unavailable")
@@ -77,6 +78,7 @@ export function workspace(workspaceId: string) {
     Boolean(await Analyses.exists({ workspaceId, projectId, _id })),
   )
   return {
+    quality: quality(workspaceId, getProject),
     monitor,
     async removeMonitor(id: string) {
       const projectId = await monitor.remove(id)
@@ -139,6 +141,7 @@ export function workspace(workspaceId: string) {
     },
     async removeProject(_id: string) {
       found(await Projects.findOneAndUpdate({ workspaceId, _id }, { deleting: true }))
+      await deleteQuality(workspaceId, _id)
       await deletePlans(workspaceId, _id)
       await deleteMonitors(workspaceId, _id)
       await Analyses.deleteMany({ workspaceId, projectId: _id })
