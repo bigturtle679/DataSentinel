@@ -1,5 +1,6 @@
 import type { QualityJob, QualityResult } from "../../../packages/shared/src/quality.ts"
-import { Worker } from "node:worker_threads"
+import { fork } from "node:child_process"
+import type { Invalid } from "../../../packages/analysis-engine/src/parser.ts"
 import type { Report } from "../../../packages/analysis-engine/src/analysis.ts"
 import type { Inputs, ValidationCounts } from "../../../packages/shared/src/input.ts"
 import { Failure, hostedOrigin } from "./config.ts"
@@ -10,14 +11,24 @@ export function runJob(input: QualityJob, timeout?: number): Promise<QualityResu
 export async function runJob(input: Inputs | QualityJob | string, timeout = 30000) {
   if (busy >= (hostedOrigin ? 1 : 4))
     throw new Failure(429, "BUSY", "Analysis slots busy. Retry shortly.")
-  const worker = new Worker(
+  // Keep the parser on baseline WebAssembly compilation. Optimizing large
+  // generated SQL parser functions can exceed a 512 MiB host after the job returns.
+  // Isolate these V8 flags and the job heap from the web server.
+  const worker = fork(
     new URL(import.meta.url.endsWith(".ts") ? "./worker.ts" : "./worker.js", import.meta.url),
     {
-      workerData: input,
-      execArgv: [],
-      resourceLimits: { maxOldGenerationSizeMb: hostedOrigin ? 192 : 384 },
+      execArgv: [
+        "--no-wasm-tier-up",
+        "--no-wasm-dynamic-tiering",
+        "--wasm-num-compilation-tasks=1",
+        "--max-old-space-size=" + (hostedOrigin ? 192 : 384),
+      ],
+      env: {},
+      serialization: "advanced",
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
     },
   )
+  const closed = new Promise<void>((resolve) => worker.once("close", () => resolve()))
   busy++
   let timer: NodeJS.Timeout | undefined
   try {
@@ -26,28 +37,40 @@ export async function runJob(input: Inputs | QualityJob | string, timeout = 3000
         () => reject(new Failure(504, "TIMEOUT", "Analysis timed out. Reduce input size.")),
         timeout,
       )
-      worker.once("message", ({ data, error }) =>
-        error
-          ? reject(
-              new Failure(
-                422,
-                error.field === "csv"
-                  ? "INVALID_CSV"
-                  : error.field === "contracts"
-                    ? "INVALID_CONTRACT"
-                    : "INVALID_SQL",
-                error.reason,
-                [error],
-              ),
-            )
-          : resolve(data),
+      worker.once(
+        "message",
+        ({
+          data,
+          error,
+        }: {
+          data: Report | QualityResult | ValidationCounts
+          error?: Pick<Invalid, "field" | "line" | "column"> & { reason: string }
+        }) =>
+          error
+            ? reject(
+                new Failure(
+                  422,
+                  error.field === "csv"
+                    ? "INVALID_CSV"
+                    : error.field === "contracts"
+                      ? "INVALID_CONTRACT"
+                      : "INVALID_SQL",
+                  error.reason,
+                  [error],
+                ),
+              )
+            : resolve(data),
       )
       worker.once("error", reject)
+      worker.send(input, (err) => {
+        if (err) reject(err)
+      })
       worker.once("exit", () => reject(new Failure(500, "WORKER_EXIT", "Analysis stopped.")))
     })
   } finally {
     clearTimeout(timer)
-    await worker.terminate()
+    worker.kill("SIGKILL")
+    await closed
     busy--
   }
 }

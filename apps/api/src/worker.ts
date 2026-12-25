@@ -1,8 +1,9 @@
 import { checkQuality, CsvError } from "../../../packages/analysis-engine/src/quality.ts"
-import { workerData, parentPort } from "node:worker_threads"
+import type { Inputs } from "../../../packages/shared/src/input.ts"
+import type { QualityJob } from "../../../packages/shared/src/quality.ts"
 import { analyze } from "../../../packages/analysis-engine/src/analysis.ts"
 import { snapshot, Invalid } from "../../../packages/analysis-engine/src/parser.ts"
-async function perform() {
+async function perform(workerData: Inputs | QualityJob | string) {
   if (typeof workerData !== "string")
     return "csv" in workerData ? checkQuality(workerData) : analyze(workerData)
   const t = await snapshot(workerData)
@@ -13,13 +14,15 @@ async function perform() {
     warnings: [],
   }
 }
-perform()
-  .then((data) => parentPort?.postMessage({ data }))
-  .catch((e) => {
-    if (e instanceof CsvError)
-      return parentPort?.postMessage({ error: { field: "csv", reason: e.message } })
-    if (!(e instanceof Invalid)) throw e
-    parentPort?.postMessage({
-      error: { field: e.field, line: e.line, column: e.column, reason: e.message },
+process.on("message", (input: Inputs | QualityJob | string) => {
+  void perform(input)
+    .then((data) => process.send?.({ data }))
+    .catch((e) => {
+      if (e instanceof CsvError)
+        return process.send?.({ error: { field: "csv", reason: e.message } })
+      if (!(e instanceof Invalid)) throw e
+      process.send?.({
+        error: { field: e.field, line: e.line, column: e.column, reason: e.message },
+      })
     })
-  })
+})
