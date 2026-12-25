@@ -1,3 +1,4 @@
+import { acceptsOrigin } from "./config.ts"
 import { it, beforeAll, afterAll, expect } from "vitest"
 import request from "supertest"
 import mongoose from "mongoose"
@@ -20,6 +21,17 @@ beforeAll(() => connect(uri))
 afterAll(async () => {
   await mongoose.connection.dropDatabase()
   await mongoose.disconnect()
+})
+it("keeps hosted writes same-origin and probes free of workspace cookies", async () => {
+  const host = "https://demo.onrender.com"
+  expect(acceptsOrigin(host, host)).toBe(true)
+  for (const value of [undefined, origin, host + ".example.org", "null"])
+    expect(acceptsOrigin(value, host)).toBe(false)
+  const probe = await request(app)
+    .get(root + "/health")
+    .expect(200)
+  expect(probe.headers["set-cookie"]).toBeUndefined()
+  expect(probe.headers["ratelimit-limit"]).toBeUndefined()
 })
 it("isolates workspaces and cascades snapshots", async () => {
   const p = (await post("/projects", { name: " Foo " }).expect(201)).body.data

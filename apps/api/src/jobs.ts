@@ -2,16 +2,21 @@ import type { QualityJob, QualityResult } from "../../../packages/shared/src/qua
 import { Worker } from "node:worker_threads"
 import type { Report } from "../../../packages/analysis-engine/src/analysis.ts"
 import type { Inputs, ValidationCounts } from "../../../packages/shared/src/input.ts"
-import { Failure } from "./config.ts"
+import { Failure, hostedOrigin } from "./config.ts"
 let busy = 0
 export function runJob(input: string, timeout?: number): Promise<ValidationCounts>
 export function runJob(input: Inputs, timeout?: number): Promise<Report>
 export function runJob(input: QualityJob, timeout?: number): Promise<QualityResult>
 export async function runJob(input: Inputs | QualityJob | string, timeout = 30000) {
-  if (busy >= 4) throw new Failure(429, "BUSY", "Analysis slots busy. Retry shortly.")
+  if (busy >= (hostedOrigin ? 1 : 4))
+    throw new Failure(429, "BUSY", "Analysis slots busy. Retry shortly.")
   const worker = new Worker(
     new URL(import.meta.url.endsWith(".ts") ? "./worker.ts" : "./worker.js", import.meta.url),
-    { workerData: input, execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 384 } },
+    {
+      workerData: input,
+      execArgv: [],
+      resourceLimits: { maxOldGenerationSizeMb: hostedOrigin ? 192 : 384 },
+    },
   )
   busy++
   let timer: NodeJS.Timeout | undefined

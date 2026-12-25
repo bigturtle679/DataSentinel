@@ -110,6 +110,11 @@ function App() {
           </button>
         </header>
         <div className="page">
+          {location.hostname.endsWith(".onrender.com") && (
+            <p>
+              Public demo · Use sample data only. Saved reports remain on the server until deleted.
+            </p>
+          )}
           <Suspense fallback="Loading module…">
             {error ? (
               <div role="alert">

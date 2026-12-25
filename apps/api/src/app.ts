@@ -12,8 +12,9 @@ import { z } from "zod"
 import { project, schema, submission } from "../../../packages/shared/src/input.ts"
 import { workspace } from "./store.ts"
 import { runJob } from "./jobs.ts"
-import { Failure, config, log } from "./config.ts"
+import { Failure, config, log, hostedOrigin, acceptsOrigin } from "./config.ts"
 export const app = express()
+if (hostedOrigin) app.set("trust proxy", 1)
 const api = express.Router()
 const connected = () => mongoose.connection.readyState === 1
 app.use(helmet({ contentSecurityPolicy: { directives: { "upgrade-insecure-requests": null } } }))
@@ -23,6 +24,11 @@ api.use((_req, res, next) => {
   res.set("Cache-Control", "no-store")
   next()
 })
+api.get("/health", (_, res) =>
+  res
+    .status(connected() ? 200 : 503)
+    .json({ success: connected(), data: { api: true, database: connected() } }),
+)
 api.use(
   rateLimit({
     windowMs: 60000,
@@ -42,12 +48,7 @@ api.post("/events", express.json({ limit: "12kb" }), async (req, res) => {
 api.use((req, res, next) => {
   const origin = req.get("origin")
   const prod = config.NODE_ENV === "production"
-  if (
-    req.method !== "GET" &&
-    origin !== config.CLIENT_ORIGIN &&
-    origin !== "http://localhost:" + config.PORT &&
-    origin !== "http://127.0.0.1:" + config.PORT
-  )
+  if (req.method !== "GET" && !acceptsOrigin(origin))
     throw new Failure(403, "ORIGIN", "Invalid request origin")
   let token = parseCookie(req.headers.cookie ?? "").ds
   if (!token || !/^[a-f0-9]{64}$/.test(token)) {
@@ -55,18 +56,13 @@ api.use((req, res, next) => {
     res.cookie("ds", token, {
       httpOnly: true,
       sameSite: "strict",
-      secure: prod,
+      secure: prod || !!hostedOrigin,
       maxAge: 31536000000,
     })
   }
   res.locals.store = workspace(createHash("sha256").update(token).digest("hex"))
   next()
 })
-api.get("/health", (_, res) =>
-  res
-    .status(connected() ? 200 : 503)
-    .json({ success: connected(), data: { api: true, database: connected() } }),
-)
 api.use(
   (req, _res, next) => {
     if (!connected()) throw new Failure(503, "DATABASE", "Database unavailable")

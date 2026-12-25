@@ -39,7 +39,9 @@ analysisSchema.index({ workspaceId: 1, projectId: 1, createdAt: -1 })
 const Projects = model("Project", projectSchema),
   Analyses = model("Analysis", analysisSchema)
 export async function connect(uri: string) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 })
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: uri.startsWith("mongodb+srv:") ? 15000 : 3000,
+  })
   await Promise.all([Projects.init(), Analyses.init(), initMonitor(), initPlans(), initQuality()])
 }
 function found<T>(item: T | null) {
