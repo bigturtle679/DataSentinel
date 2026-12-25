@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery, useMutation } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { ClipboardCheck, Download, ArrowLeft } from "lucide-react"
@@ -142,6 +143,7 @@ function Report({ r, back, reuse }: { r: QualityReport; back: () => void; reuse:
   )
 }
 function History({ project, open }: { project: string; open: (id: string) => void }) {
+  const [limit, show] = useState(5)
   const list = useQuery({
     queryKey: ["quality", project],
     queryFn: () => api<QualitySummary[]>("/projects/" + project + "/quality"),
@@ -152,7 +154,7 @@ function History({ project, open }: { project: string; open: (id: string) => voi
       {list.error && <p role="alert">{list.error.message}</p>}
       {list.isPending && "Loading…"}
       {list.data?.length === 0 && <p>Run your first checks below to save a report.</p>}
-      {list.data?.map((r) => (
+      {list.data?.slice(0, limit).map((r) => (
         <div key={r._id} className="row">
           <div className="grow">
             <strong>{r.name}</strong>
@@ -165,6 +167,9 @@ function History({ project, open }: { project: string; open: (id: string) => voi
           <button onClick={() => open(r._id)}>Open report</button>
         </div>
       ))}
+      {list.data && list.data.length > limit && (
+        <button onClick={() => show(limit + 10)}>More reports</button>
+      )}
     </section>
   )
 }
@@ -228,7 +233,7 @@ export default function Quality({ projects }: { projects: Project[] }) {
         )
       ) : (
         <>
-          <History project={project} open={open} />
+          <History key={project} project={project} open={open} />
           <div className="row">
             <ClipboardCheck />
             <h2>New check</h2>

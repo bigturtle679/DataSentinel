@@ -97,7 +97,9 @@ function AddRule({
           Column
           <select name="column">
             {profile.profiles.map((p) => (
-              <option key={p.column}>{p.column}</option>
+              <option key={p.column} value={p.column}>
+                {p.column}
+              </option>
             ))}
           </select>
         </label>
@@ -206,6 +208,8 @@ export function Editor({
               change(example)
               rename("February orders")
               setRules(defaults)
+              save.reset()
+              select("")
               profile.mutate(example)
             }}
           >
@@ -225,6 +229,7 @@ export function Editor({
               const file = e.target.files?.[0]
               if (file) {
                 change("")
+                save.reset()
                 profile.mutate(file)
               }
               e.target.value = ""
@@ -248,7 +253,8 @@ export function Editor({
         {result && (
           <>
             <h3>
-              {result.rows} records · {result.profiles.length} columns
+              {result.rows} {result.rows === 1 ? "record" : "records"} · {result.profiles.length}{" "}
+              {result.profiles.length === 1 ? "column" : "columns"}
             </h3>
             <Profiles result={result} />
           </>
@@ -274,6 +280,11 @@ export function Editor({
               Completed run
               <select value={selection} onChange={(e) => select(e.target.value)}>
                 <option value="">No pipeline link</option>
+                {selection && !runs.some((r) => r.value === selection) && (
+                  <option value={selection} disabled>
+                    Run unavailable. Choose another run.
+                  </option>
+                )}
                 {runs.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}

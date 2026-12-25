@@ -30,6 +30,9 @@ test("check a completed run, investigate failures and verify corrected data", as
     ).status(),
   ).toBe(204)
   await p.getByRole("link", { name: "Data Quality" }).click()
+  await p.getByLabel("CSV data").fill('id\n"unterminated')
+  await click("Profile CSV")
+  await expect(p.getByRole("alert")).toContainText("Malformed CSV")
   await click("Load sample")
   await expect(p.getByText("5 records · 4 columns")).toBeVisible()
   await p.getByLabel("Completed run").selectOption({ label: "Orders import · orders-024" })
@@ -48,16 +51,12 @@ test("check a completed run, investigate failures and verify corrected data", as
   await p.getByRole("link", { name: "View quality report" }).click()
   await click("Reuse rules")
   await p.setViewportSize({ width: 390, height: 844 })
-  await p
-    .getByLabel("Choose CSV")
-    .setInputFiles({
-      name: "orders.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "order_id,amount,status,ordered_on\\nA101,20,paid,2026-02-01".replace("\\n", "\n"),
-      ),
-    })
-  await expect(p.getByText("1 records · 4 columns")).toBeVisible()
+  await p.getByLabel("Choose CSV").setInputFiles({
+    name: "orders.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("order_id,amount,status,ordered_on\nA101,20,paid,2026-02-01"),
+  })
+  await expect(p.getByText("1 record · 4 columns")).toBeVisible()
   await p.getByLabel("Check type").selectOption("required")
   await click("Add rule")
   await expect(p.getByText("Rules (6)")).toBeVisible()

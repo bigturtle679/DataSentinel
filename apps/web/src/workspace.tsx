@@ -359,6 +359,18 @@ export function Docs() {
     <>
       <h1>Documentation</h1>
       <section>
+        <h2>Verify a CSV batch</h2>
+        <p>
+          Open <Link to="/quality">Data Quality</Link> and load the sample or profile your own file.
+          Use Required to flag blank cells. Other checks skip blanks and report No values if the
+          entire column is empty.
+        </p>
+        <p>
+          Link a completed run before saving to create a manual recovery plan from a failed report.
+          Reuse the rules on a corrected batch to confirm the fix.
+        </p>
+      </section>
+      <section>
         <h2>Compare complete snapshots</h2>
         <p>
           Supply PostgreSQL CREATE TABLE statements with standard scalar types, defaults, primary,
@@ -378,8 +390,8 @@ export function Docs() {
         </p>
         <h2>Interpretation</h2>
         <p>
-          Risk prioritizes structural review. No rows are inspected. Open the score calculation for
-          details. Validate inferred renames with the schema owner.
+          Risk prioritizes structural review. SchemaGuard only inspects declarations. Open the score
+          calculation for details. Validate inferred renames with the schema owner.
         </p>
         <p>
           Reports store SQL and contracts in MongoDB. Keep your workspace cookie and export any
