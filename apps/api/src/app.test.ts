@@ -284,3 +284,35 @@ it("profiles privately and scopes quality reports, links and deletion", async ()
   await client.delete(project).set("Origin", origin).expect(204)
   await client.get(second).expect(404)
 })
+
+it("plans from verified failed quality checks even after a successful run", async () => {
+  const {
+    body: { projectId },
+    path,
+    token,
+  } = await setup("Output")
+  await sendRun(token, {
+    ...start,
+    status: "succeeded",
+    finishedAt: finish.finishedAt,
+    rows: 2,
+  }).expect(204)
+  const link = { pipelineId: path.split("/").at(-1), runId: start.runId }
+  const save = async (csv: string) =>
+    (
+      await post("/quality", {
+        projectId,
+        name: "Orders",
+        link,
+        csv,
+        rules: [{ column: "id", kind: "unique" }],
+      }).expect(201)
+    ).body.data._id
+  const request = { projectId, ...link, revision: 0, qualityId: await save("id\n1\n1") }
+  await post("/plans", { ...request, runId: "other" }).expect(404)
+  await post("/plans", { ...request, qualityId: await save("id\n1\n2") }).expect(404)
+  const plan = await post("/plans", request).expect(201)
+  expect(
+    (await client.get(root + "/plans/" + plan.body.data._id)).body.data.incident,
+  ).toMatchObject({ kind: "Quality failure", qualityId: request.qualityId })
+})

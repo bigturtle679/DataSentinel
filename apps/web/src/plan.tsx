@@ -74,6 +74,14 @@ export default function PlanView({
               {p.incident.runId ?? "Expected start"} · {date(p.incident.time)}
             </p>
             <pre>{p.incident.detail}</pre>
+            {p.incident.qualityId && (
+              <Link
+                className="btn"
+                to={"/quality?project=" + project + "&report=" + p.incident.qualityId}
+              >
+                View quality report
+              </Link>
+            )}
             <h3>Possible cause · {p.diagnosis}</h3>
             <p>
               Based on the recorded event. Verify the cause and current job state before acting.

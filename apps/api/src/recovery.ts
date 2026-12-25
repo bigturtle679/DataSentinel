@@ -1,3 +1,4 @@
+import { qualityIncident } from "./quality.ts"
 import { Schema, model } from "mongoose"
 import { z } from "zod"
 import {
@@ -70,13 +71,12 @@ export function recovery(workspaceId: string, sources: Sources) {
       if (!(await sources.replace(projectId, graph))) throw stale()
     },
     async create(body: unknown) {
-      const { projectId, pipelineId, runId, revision } = requestPlan.parse(body)
+      const { projectId, pipelineId, runId, revision, qualityId } = requestPlan.parse(body)
       const graph = await sources.graph(projectId)
       if (revision !== graph.revision) throw stale()
       const pipelines = await sources.pipelines(projectId)
-      const reportId = pipelines
-        .find((p) => p._id === pipelineId)
-        ?.runs.find((r) => r.runId === runId)?.analysisId
+      const run = pipelines.find((p) => p._id === pipelineId)?.runs.find((r) => r.runId === runId)
+      const reportId = run?.analysisId
       const review = reportId ? await sources.review(projectId, reportId) : undefined
       const createdAt = new Date()
       const plan = planRecovery(
@@ -86,6 +86,16 @@ export function recovery(workspaceId: string, sources: Sources) {
         runId,
         createdAt.getTime(),
         review,
+        qualityId
+          ? await qualityIncident(
+              workspaceId,
+              projectId,
+              pipelineId,
+              runId,
+              run?.startedAt,
+              qualityId,
+            )
+          : undefined,
       )
       const { _id } = await Plans.create({
         workspaceId,

@@ -9,6 +9,11 @@ import {
 } from "../../shared/src/recovery.ts"
 import { PlanningError, topology } from "./topology.ts"
 function diagnose(event: Incident): [string, string] {
+  if (event.kind === "Quality failure")
+    return [
+      "Invalid output records",
+      "Hold this batch and downstream deliveries. Inspect the flagged records, correct the source or transformation, then rerun the same quality checks before release.",
+    ]
   if (event.kind === "Missed start")
     return [
       "Scheduling or reporting gap",
@@ -63,10 +68,12 @@ export function planRecovery(
   runId: string | null,
   now: number,
   review?: Evidence,
+  qualityEvent?: Incident,
 ): PlanBody {
   const byId = new Map(pipelines.map((p) => [p._id, p]))
   const selected = byId.get(root)
-  const incident = selected && incidents(selected, now).find((i) => i.runId === runId)
+  const incident =
+    selected && (qualityEvent ?? incidents(selected, now).find((i) => i.runId === runId))
   if (!incident) throw new PlanningError("Incident unavailable. Refresh pipeline status.")
   const { parents, stages } = topology([...byId.keys()], edges, root)
   const impact = pipelines

@@ -9,6 +9,7 @@ export const graphInput = z.strictObject({
 export const requestPlan = z.strictObject({
   projectId: id,
   pipelineId: id,
+  qualityId: id.optional(),
   runId: z.string().min(1).max(120).nullable(),
   revision: z.number().int().nonnegative(),
 })
@@ -16,7 +17,8 @@ export type Graph = z.infer<typeof graphInput>
 export type Edge = z.infer<typeof edge>
 export type Incident = {
   runId: string | null
-  kind: "Failed" | "Overdue" | "Missed start"
+  qualityId?: string
+  kind: "Quality failure" | "Failed" | "Overdue" | "Missed start"
   time: string
   detail: string
   analysisId?: string

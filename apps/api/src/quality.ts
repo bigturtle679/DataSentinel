@@ -1,3 +1,4 @@
+import type { Incident } from "../../../packages/shared/src/recovery.ts"
 import { model, Schema } from "mongoose"
 import { qualityInput, type QualityReport } from "../../../packages/shared/src/quality.ts"
 import { runJob } from "./jobs.ts"
@@ -13,6 +14,7 @@ const schema = new Schema<Stored>(
     createdAt: { type: Date, default: Date.now },
     engineVersion: String,
     link: { type: new Schema({ pipelineId: String, runId: String }, { _id: false }) },
+    runStartedAt: String,
     pipelineName: String,
     status: String,
     rows: Number,
@@ -45,13 +47,15 @@ export function quality(workspaceId: string, getProject: (id: string) => Promise
     async create(body: unknown) {
       const { projectId, name, csv, rules, link } = qualityInput.parse(body)
       await getProject(projectId)
-      let pipelineName
+      let pipelineName, runStartedAt
       if (link) {
         const monitor = (await projectMonitors(workspaceId, projectId)).find(
           (p) => p._id === link.pipelineId,
         )
-        if (!monitor?.runs.some((r) => r.runId === link.runId && r.status !== "running"))
+        const run = monitor?.runs.find((r) => r.runId === link.runId && r.status !== "running")
+        if (!run || !monitor)
           throw new Failure(404, "RUN", "Choose a completed run from this project.")
+        runStartedAt = run.startedAt
         pipelineName = monitor.name
       }
       const result = await runJob({ csv, rules })
@@ -60,6 +64,7 @@ export function quality(workspaceId: string, getProject: (id: string) => Promise
         projectId,
         name,
         link,
+        runStartedAt,
         pipelineName,
         engineVersion: "1.0.0",
         ...result,
@@ -75,5 +80,44 @@ export function quality(workspaceId: string, getProject: (id: string) => Promise
     async remove(_id: string) {
       if (!(await Reports.deleteOne({ workspaceId, _id })).deletedCount) throw missing()
     },
+  }
+}
+
+export async function qualityIncident(
+  workspaceId: string,
+  projectId: string,
+  pipelineId: string,
+  runId: string | null,
+  runStartedAt: string | undefined,
+  qualityId: string,
+): Promise<Incident> {
+  if (!runId || !runStartedAt) throw missing()
+  const report = await Reports.findOne({
+    workspaceId,
+    projectId,
+    _id: qualityId,
+    status: "Fail",
+    "link.pipelineId": pipelineId,
+    "link.runId": runId,
+    runStartedAt,
+  }).lean()
+  if (!report) throw missing()
+  const failures = report.checks
+    .filter((c) => c.failed)
+    .map((c) => c.rule.column + " (" + c.rule.kind + ")")
+  return {
+    kind: "Quality failure",
+    qualityId,
+    runId,
+    time: report.createdAt.toISOString(),
+    detail:
+      report.name +
+      " · " +
+      report.affected +
+      " of " +
+      report.rows +
+      " records affected. Failed checks include " +
+      failures.slice(0, 5).join(", ") +
+      ". ",
   }
 }

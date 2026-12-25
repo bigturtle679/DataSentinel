@@ -61,6 +61,7 @@ export type QualityReport = QualityResult &
   Omit<QualityInput, "csv" | "rules"> & {
     _id: string
     createdAt: string
+    runStartedAt?: string
     pipelineName?: string
     engineVersion: string
   }
