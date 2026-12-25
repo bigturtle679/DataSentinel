@@ -290,7 +290,7 @@ export function Projects({ projects, history }: Props) {
                 confirm(
                   "Delete " +
                     p.name +
-                    " and all its analyses, pipelines, recovery plans and run history?",
+                    " and all its analyses, pipelines, quality reports, recovery plans and run history?",
                 ) && write.mutate({ path: "/projects/" + p._id, method: "DELETE" })
               }
             >

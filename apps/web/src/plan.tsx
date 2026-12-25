@@ -1,18 +1,9 @@
 import { useQuery, useMutation } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import { ArrowLeft, Download, Check, Undo2, Trash2 } from "lucide-react"
-import { api, date } from "./api.ts"
+import { api, date, downloadJson } from "./api.ts"
 import type { Plan } from "../../../packages/shared/src/recovery.ts"
 
-function download(plan: Plan) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }),
-  )
-  link.download = "recovery-" + plan._id + ".json"
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-}
 export default function PlanView({
   project,
   id,
@@ -47,7 +38,7 @@ export default function PlanView({
         </button>
         {p && p.projectId === project && (
           <>
-            <button className="ml-auto" onClick={() => download(p)}>
+            <button className="ml-auto" onClick={() => downloadJson("recovery-" + p._id, p)}>
               <Download />
               Export plan
             </button>

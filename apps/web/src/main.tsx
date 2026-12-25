@@ -3,6 +3,7 @@ import { useState, lazy, Suspense } from "react"
 import { BrowserRouter, useLocation, NavLink, Routes, Route, Link } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  ClipboardCheck,
   ListChecks,
   Activity,
   ShieldCheck,
@@ -20,6 +21,7 @@ import { Overview, Projects, HistoryPage, Docs } from "./workspace.tsx"
 import "@fontsource-variable/inter/wght.css"
 import "@fontsource/jetbrains-mono/latin-400.css"
 import "./style.css"
+const Quality = lazy(() => import("./quality.tsx"))
 const Recovery = lazy(() => import("./recovery.tsx"))
 const Pipelines = lazy(() => import("./pipelines.tsx"))
 const Wizard = lazy(() => import("./wizard.tsx")),
@@ -34,6 +36,7 @@ const links = [
   ["/history", History, "Analysis History"],
   ["/pipelines", Activity, "Pipeline Monitor"],
   ["/recovery", ListChecks, "Recovery Planner"],
+  ["/quality", ClipboardCheck, "Data Quality"],
   ["/docs", BookOpen, "Documentation"],
 ] as const
 function App() {
@@ -71,7 +74,11 @@ function App() {
           <button aria-label="Menu" onClick={() => set(true)} className="mobile">
             <Menu />
           </button>
-          {recovery ? (
+          {pathname === "/quality" ? (
+            <>
+              <ClipboardCheck /> DataQuality
+            </>
+          ) : recovery ? (
             <>
               <ListChecks /> RecoveryPlanner
             </>
@@ -85,7 +92,13 @@ function App() {
             </>
           )}
           <span className="ml-auto text-xs">
-            {recovery ? "Manual recovery" : monitor ? "Run monitoring" : "Static analysis"}
+            {pathname === "/quality"
+              ? "CSV validation"
+              : recovery
+                ? "Manual recovery"
+                : monitor
+                  ? "Run monitoring"
+                  : "Static analysis"}
           </span>
           <button
             onClick={() => {
@@ -112,6 +125,7 @@ function App() {
                 <Route path="/analyses/new" element={<Wizard projects={data.projects} />} />
                 <Route path="/analyses/:id" element={<Report />} />
                 <Route path="/pipelines" element={<Pipelines {...data} />} />
+                <Route path="/quality" element={<Quality projects={data.projects} />} />{" "}
                 <Route path="/recovery" element={<Recovery projects={data.projects} />} />
                 <Route path="/docs" element={<Docs />} />
                 <Route path="*" element={<Link to="/">Return to overview</Link>} />

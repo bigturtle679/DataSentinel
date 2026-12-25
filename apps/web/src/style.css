@@ -15,6 +15,7 @@ body {
   line-height: 1.55;
 }
 aside {
+  overflow-y: auto;
   position: fixed;
   inset: 0 auto 0 0;
   width: 226px;

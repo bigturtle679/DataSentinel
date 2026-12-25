@@ -1,0 +1,44 @@
+.quality {
+  overflow-wrap: anywhere;
+}
+.quality fieldset,
+.quality label,
+.quality .grow {
+  min-width: 0;
+}
+.quality label {
+  flex-basis: 220px;
+}
+.quality select,
+.quality input {
+  max-width: 100%;
+}
+.quality textarea {
+  margin-bottom: 14px;
+}
+.quality table {
+  min-width: 480px;
+}
+.quality-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  color: var(--dim);
+}
+.quality-stats div {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.quality-stats strong {
+  display: block;
+  font-size: 21px;
+}
+@media (max-width: 750px) {
+  .quality-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .quality-stats strong {
+    font-size: 16px;
+  }
+}
