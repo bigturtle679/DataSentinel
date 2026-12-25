@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "csv-parse": "^7.0.3",
     "pgsql-parser": "^18.4.11"
   }
 }
